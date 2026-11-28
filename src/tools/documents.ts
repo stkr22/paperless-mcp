@@ -5,6 +5,7 @@ import { constants } from "fs";
 import { basename, isAbsolute } from "path";
 import { convertDocsWithNames } from "../api/documentEnhancer";
 import { PaperlessAPI } from "../api/PaperlessAPI";
+import { formatDocumentContent } from "./documentContent";
 import { arrayNotEmpty } from "./utils/empty";
 import {
   BuildDocumentQueryArgs,
@@ -464,9 +465,14 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
 
   server.tool(
     "get_document_content",
-    "Get the text content of a specific document by ID. Use this when you need to read or analyze the actual document text.",
+    "Read the OCR text of a document as plain text, in bounded windows (documents can be hundreds of thousands of characters, so the result is never the whole text unless it is short). The first line is a header with the title, total length, the range shown and the next offset. Two modes: (1) pass 'query' to get passages around each case/accent/whitespace-insensitive match, each labeled with its character offset; '0 matches' means the term is not in the OCR text, so do not retry the same term. Prefer this for long documents. (2) without 'query', get a slice starting at 'offset' (default 0) of 'limit' characters (default 20000, max 40000); page with the 'next offset' from the header until it says 'end of document'. To read more around a passage, call again with 'offset'/'limit' set near the passage's offset.",
     {
       id: z.number(),
+      query: z.string().optional().describe("Substring to find (case, accents and whitespace runs ignored; no fuzzy matching)."),
+      context_chars: z.number().int().min(0).max(4000).optional().describe("Characters shown either side of each match (default 1200)."),
+      max_matches: z.number().int().min(1).max(50).optional().describe("Maximum matches to show (default 10); overlapping passages are merged."),
+      offset: z.number().int().min(0).optional().describe("Start of a plain slice, in characters (default 0). Ignored with 'query'."),
+      limit: z.number().int().min(1).optional().describe("Slice length in characters (default 20000, capped at 40000). Ignored with 'query'."),
     },
     withErrorHandling(async (args, extra) => {
       if (!api) throw new Error("Please configure API connection first");
@@ -475,11 +481,7 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
         content: [
           {
             type: "text",
-            text: JSON.stringify({
-              id: doc.id,
-              title: doc.title,
-              content: doc.content,
-            }),
+            text: formatDocumentContent(doc, args),
           },
         ],
       };

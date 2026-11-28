@@ -112,7 +112,13 @@ export const paperlessFiltersSchema = z.record(z.string(), paperlessFilterValueS
 
 const DOCUMENT_QUERY_BASE_ARGS_SHAPE = {
   page: z.number().optional(),
-  page_size: z.number().optional(),
+  page_size: z
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe("Results per page (default 25, max 100). Keep it small to save context; use page to continue."),
   search: z.string().optional(),
   correspondent: z.number().optional(),
   document_type: z.number().optional(),
