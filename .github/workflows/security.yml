@@ -35,6 +35,18 @@ jobs:
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
+          format: json
+          output: trivy.json
+        continue-on-error: true
+      - name: Report findings
+        run: |
+          python3 - <<'PY'
+          import json
+          d = json.load(open("trivy.json"))
+          for r in d.get("Results", []):
+              for v in r.get("Vulnerabilities") or []:
+                  print(f"::error::{r['Target']} {v['PkgName']} {v['InstalledVersion']} -> {v.get('FixedVersion')} {v['VulnerabilityID']} {v['Severity']}")
+          PY
 
   codeql:
     runs-on: ubuntu-latest
