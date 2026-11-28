@@ -26,8 +26,8 @@ const mailRuleFields = {
   filter_to: z.string().max(256).nullable().optional(),
   filter_subject: z.string().max(256).nullable().optional(),
   filter_body: z.string().max(256).nullable().optional(),
-  filter_attachment_filename_include: z.string().nullable().optional(),
-  filter_attachment_filename_exclude: z.string().nullable().optional(),
+  filter_attachment_filename_include: z.string().max(256).nullable().optional(),
+  filter_attachment_filename_exclude: z.string().max(256).nullable().optional(),
   maximum_age: z.number().int().min(0).optional(),
   action: z
     .number()
@@ -36,7 +36,7 @@ const mailRuleFields = {
     .max(5)
     .optional()
     .describe(MAIL_RULE_ACTION_DESCRIPTION),
-  action_parameter: z.string().nullable().optional(),
+  action_parameter: z.string().max(256).nullable().optional(),
   assign_title_from: z
     .number()
     .int()

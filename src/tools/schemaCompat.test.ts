@@ -5,12 +5,9 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer } from "../server";
 
 // Strict MCP clients and gateways reject an array-valued `type` and silently drop
-// the whole tool (#138). A JSON Schema converter reaches that form by collapsing a
-// union of unchecked primitives: `zod-to-json-schema` (the zod v3 path) always does
-// it, and zod's own converter did it again from 4.5.0 on. The tools are only free
-// of it because the server is on the zod v4 path with zod pinned to 4.4.x, so this
-// walks every advertised schema rather than a field list: bumping that pin, moving
-// off zod v4, or adding a construct that reintroduces the form fails here.
+// the whole tool (#138). zod's converter emits that form for a union or nullable of
+// unconstrained primitives (4.5.0 on), so give such fields a bound (e.g. `.max()`).
+// This walks every advertised schema, so a new offending field fails here.
 
 function arrayFormTypes(node: unknown, path = ""): string[] {
   if (Array.isArray(node)) {

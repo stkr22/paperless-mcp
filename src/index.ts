@@ -70,6 +70,7 @@ function buildServer(requestToken: string) {
 }
 
 async function main() {
+  buildServer("startup-check");
   if (useHttp) {
     if (noAuth) {
       console.log(
