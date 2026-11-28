@@ -255,7 +255,7 @@ export class PaperlessAPI {
 
   // Tag operations
   async getTags(): Promise<GetTagsResponse> {
-    return this.request<GetTagsResponse>("/tags/");
+    return this.request<GetTagsResponse>("/tags/?page_size=100000");
   }
 
   async createTag(data: Partial<Tag>): Promise<Tag> {
@@ -337,7 +337,7 @@ export class PaperlessAPI {
 
   // Document type operations
   async getDocumentTypes(): Promise<GetDocumentTypesResponse> {
-    return this.request<GetDocumentTypesResponse>("/document_types/");
+    return this.request<GetDocumentTypesResponse>("/document_types/?page_size=100000");
   }
 
   async createDocumentType(data: Partial<DocumentType>): Promise<DocumentType> {
@@ -414,7 +414,7 @@ export class PaperlessAPI {
 
   // Custom field operations
   async getCustomFields(): Promise<GetCustomFieldsResponse> {
-    return this.request<GetCustomFieldsResponse>("/custom_fields/");
+    return this.request<GetCustomFieldsResponse>("/custom_fields/?page_size=100000");
   }
 
   async getCustomField(id: number): Promise<CustomField> {

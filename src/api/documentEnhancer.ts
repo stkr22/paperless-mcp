@@ -9,10 +9,18 @@ interface CustomField {
   value: string | number | boolean | object | null;
 }
 
+type DroppedDocumentField =
+  | "content"
+  | "created_date"
+  | "deleted_at"
+  | "archived_file_name"
+  | "user_can_change"
+  | "is_shared_by_requester";
+
 export interface EnhancedDocument
   extends Omit<
     Document,
-    "correspondent" | "document_type" | "tags" | "custom_fields"
+    "correspondent" | "document_type" | "tags" | "custom_fields" | DroppedDocumentField
   > {
   correspondent: NamedItem | null;
   document_type: NamedItem | null;
@@ -73,14 +81,14 @@ export async function convertDocsWithNames(
 async function enhanceDocumentsArray(
   documents: Document[],
   api: PaperlessAPI
-): Promise<Omit<EnhancedDocument, 'content'>[]> {
+): Promise<EnhancedDocument[]> {
   if (!documents?.length) {
     return [];
   }
 
   const [correspondents, documentTypes, tags, customFields] = await Promise.all(
     [
-      api.getCorrespondents(),
+      api.getCorrespondents("page_size=100000"),
       api.getDocumentTypes(),
       api.getTags(),
       api.getCustomFields(),
@@ -100,8 +108,16 @@ async function enhanceDocumentsArray(
 
   return documents
     .map((doc) => {
-      const { content, ...docWithoutContent } = doc;
-      return docWithoutContent;
+      const {
+        content,
+        created_date,
+        deleted_at,
+        archived_file_name,
+        user_can_change,
+        is_shared_by_requester,
+        ...slim
+      } = doc;
+      return slim;
     })
     .map((doc) => ({
       ...doc,
