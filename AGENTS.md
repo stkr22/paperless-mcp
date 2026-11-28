@@ -4,6 +4,8 @@ Instructions for AI coding agents working in this repository. Human contributors
 
 This project is a Model Context Protocol (MCP) server for the Paperless-NGX API, written in TypeScript for Node.
 
+> **This is the stkr22 fork. Read [FORK.md](FORK.md) first.** It overrides "Before writing code" and "Required" below: no issue or changeset is required here.
+
 ## Before writing code
 
 The change must already be agreed in a GitHub issue. If the person directing you has not linked one, stop and ask them to open one first. Do not open a pull request for a change nobody asked for.
