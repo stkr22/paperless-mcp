@@ -1,5 +1,7 @@
 # Paperless-NGX MCP Server - Claude Instructions
 
+> **This is the stkr22 fork. Read [FORK.md](FORK.md) first.** It overrides the contribution rules below: no issue or changeset is required, workflows may be edited, and the task and deployment contract are described there. The code conventions in this file still apply.
+
 > These are the project's AI instructions, read automatically by Claude Code as `CLAUDE.md`. They are the single source of truth for how to work in this repo - they previously lived in `.github/copilot-instructions.md` and `.cursor/rules/*.mdc`, which have been consolidated here.
 >
 > `AGENTS.md` restates the contribution and scope rules for agents that do not read this file, and `CONTRIBUTING.md` states them for human contributors. When you change a rule that appears in more than one of the three, update all of them.

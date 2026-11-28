@@ -1,0 +1,14 @@
+# podman-compose puts all services in one pod by default, which conflicts with
+# `userns_mode: keep-id` on the dev service ("--userns and --pod cannot be set
+# together"). Services still reach each other by name via the compose network.
+x-podman:
+  in_pod: false
+
+services:
+  app:
+    image: mcr.microsoft.com/devcontainers/typescript-node:24
+    command: sleep infinity
+    userns_mode: 'keep-id' # Podman: keeps your host UID
+    working_dir: /workspaces/paperless-mcp
+    volumes:
+      - ..:/workspaces/paperless-mcp:cached
