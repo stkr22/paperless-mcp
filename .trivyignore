@@ -1,0 +1,2 @@
+# zod is held on 4.4.x on purpose (dependabot.yml, src/tools/schemaCompat.test.ts).
+GHSA-mrhx-c7xc-m3w5
