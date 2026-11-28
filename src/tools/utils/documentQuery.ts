@@ -98,7 +98,7 @@ export const customFieldQuerySchema = z
   }) as unknown as z.ZodType<CustomFieldQuery>;
 
 const paperlessFilterScalarSchema = z.union([
-  z.string(),
+  z.string().max(2000),
   z.number(),
   z.boolean(),
 ]);

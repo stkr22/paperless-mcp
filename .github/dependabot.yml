@@ -4,14 +4,6 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # The zod pin is deliberate (see CLAUDE.md): from 4.5.0 on the SDK's schema
-    # conversion emits a nullable form that strict MCP clients reject by dropping
-    # the whole tool. src/tools/schemaCompat.test.ts guards it; do not let a bump in.
-    ignore:
-      - dependency-name: zod
-        update-types:
-          - version-update:semver-minor
-          - version-update:semver-major
     groups:
       minor-and-patch:
         update-types:

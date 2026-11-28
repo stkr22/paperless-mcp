@@ -13,9 +13,6 @@ permissions:
 jobs:
   audit:
     runs-on: ubuntu-latest
-    # zod is held on 4.4.x on purpose (see dependabot.yml), which carries an open
-    # advisory; report production findings without blocking the build.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

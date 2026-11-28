@@ -81,8 +81,7 @@ Other servers in this setup should return line-oriented text too, so prefer that
   the digest).
 - `PAPERLESS_ALLOW_TOOLS` (comma-separated) registers only the named tools; unset exposes
   all, an unknown name stops startup.
-- `.github/workflows/security.yml`: `npm audit` (non-blocking, zod advisory is known),
-  Trivy on the built image (fixed HIGH/CRITICAL fail), and CodeQL.
+- `.github/workflows/security.yml`: `npm audit` (production deps), Trivy on the built image (fixed HIGH/CRITICAL fail), and CodeQL.
 
 ## Setup differences from upstream
 
