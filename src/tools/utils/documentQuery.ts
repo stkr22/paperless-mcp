@@ -116,9 +116,9 @@ const DOCUMENT_QUERY_BASE_ARGS_SHAPE = {
     .number()
     .int()
     .min(1)
-    .max(50)
+    .max(100)
     .optional()
-    .describe("Results per page (default 25, max 50) to keep responses small; use page to continue."),
+    .describe("Results per page (default 25, max 100). Keep it small to save context; use page to continue."),
   search: z.string().optional(),
   correspondent: z.number().optional(),
   document_type: z.number().optional(),
