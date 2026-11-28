@@ -75,14 +75,14 @@ Other servers in this setup should return line-oriented text too, so prefer that
   write to disk.
 - The cluster is arm64. `.github/workflows/image.yml` builds `linux/arm64` natively.
 
-## Further fork work, only when asked
+## Hardening (done in 2.5.0)
 
-- `USER node` and a digest-pinned base image in the `Dockerfile` (upstream runs as root
-  on an unpinned `node:24-slim`).
-- A `PAPERLESS_ALLOW_TOOLS` comma-separated allowlist that registers only the named tools,
-  like the `CALDAV_ALLOW_TOOLS` in the caldav fork. The client already filters tools;
-  this would make the pod itself refuse to expose write tools.
-- `npm audit`, Trivy and CodeQL jobs in CI, as in the carddav fork.
+- The image runs as `USER node` from a digest-pinned `node:24-slim` (Dependabot refreshes
+  the digest).
+- `PAPERLESS_ALLOW_TOOLS` (comma-separated) registers only the named tools; unset exposes
+  all, an unknown name stops startup.
+- `.github/workflows/security.yml`: `npm audit` (non-blocking, zod advisory is known),
+  Trivy on the built image (fixed HIGH/CRITICAL fail), and CodeQL.
 
 ## Setup differences from upstream
 

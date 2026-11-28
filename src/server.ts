@@ -11,6 +11,7 @@ import { registerNoteTools } from "./tools/notes";
 import { registerTagTools } from "./tools/tags";
 import { registerTaskTools } from "./tools/tasks";
 import { registerStoragePathTools } from "./tools/storagePaths";
+import { applyToolAllowlist, parseToolAllowlist } from "./tools/allowlist";
 
 export interface CreateMcpServerOptions {
   baseUrl: string;
@@ -40,6 +41,8 @@ export function createMcpServer({
   registerMailTools(server, api);
   registerStoragePathTools(server, api);
   registerTaskTools(server, api);
+  const allowed = parseToolAllowlist(process.env.PAPERLESS_ALLOW_TOOLS);
+  if (allowed) applyToolAllowlist(server, allowed);
   return server;
 }
 
