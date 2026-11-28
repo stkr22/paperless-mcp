@@ -43,9 +43,12 @@ jobs:
           python3 - <<'PY'
           import json
           d = json.load(open("trivy.json"))
+          found = 0
           for r in d.get("Results", []):
               for v in r.get("Vulnerabilities") or []:
+                  found += 1
                   print(f"::error::{r['Target']} {v['PkgName']} {v['InstalledVersion']} -> {v.get('FixedVersion')} {v['VulnerabilityID']} {v['Severity']}")
+          raise SystemExit(1 if found else 0)
           PY
 
   codeql:
