@@ -57,16 +57,6 @@ export async function convertDocsWithNames(
     };
   }
 
-  if (!input) {
-    return {
-      content: [
-        {
-          type: "text",
-          text: "No document found",
-        },
-      ],
-    };
-  }
   const [enhanced] = await enhanceDocumentsArray([input], api);
   return {
     content: [
@@ -78,6 +68,31 @@ export async function convertDocsWithNames(
   };
 }
 
+/**
+ * A failed lookup yields no names, so callers show ids instead. The document
+ * request itself has succeeded by then, and for an update the write is done:
+ * reporting an error would make an agent repeat it.
+ */
+async function lookupNames(
+  isReferenced: boolean,
+  fetchItems: () => Promise<{ results: NamedItem[] }>
+): Promise<Map<number, string>> {
+  if (!isReferenced) return new Map();
+  try {
+    const { results } = await fetchItems();
+    return new Map((results || []).map((item) => [item.id, item.name]));
+  } catch {
+    return new Map();
+  }
+}
+
+function withName(id: number, names: Map<number, string>): NamedItem;
+function withName(id: number | null, names: Map<number, string>): NamedItem | null;
+function withName(id: number | null, names: Map<number, string>): NamedItem | null {
+  // Also passes through undefined, for a field excluded by the `fields` filter.
+  return id == null ? id : { id, name: names.get(id) || String(id) };
+}
+
 async function enhanceDocumentsArray(
   documents: Document[],
   api: PaperlessAPI
@@ -86,25 +101,19 @@ async function enhanceDocumentsArray(
     return [];
   }
 
-  const [correspondents, documentTypes, tags, customFields] = await Promise.all(
-    [
-      api.getCorrespondents("page_size=100000"),
-      api.getDocumentTypes(),
-      api.getTags(),
-      api.getCustomFields(),
-    ]
-  );
-
-  const correspondentMap = new Map(
-    (correspondents.results || []).map((c) => [c.id, c.name])
-  );
-  const documentTypeMap = new Map(
-    (documentTypes.results || []).map((dt) => [dt.id, dt.name])
-  );
-  const tagMap = new Map((tags.results || []).map((tag) => [tag.id, tag.name]));
-  const customFieldMap = new Map(
-    (customFields.results || []).map((cf) => [cf.id, cf.name])
-  );
+  const [correspondentMap, documentTypeMap, tagMap, customFieldMap] =
+    await Promise.all([
+      lookupNames(documents.some((doc) => Boolean(doc.correspondent)), () =>
+        api.getCorrespondents("page_size=100000")
+      ),
+      lookupNames(documents.some((doc) => Boolean(doc.document_type)), () =>
+        api.getDocumentTypes()
+      ),
+      lookupNames(documents.some((doc) => Boolean(doc.tags?.length)), () => api.getTags()),
+      lookupNames(documents.some((doc) => Boolean(doc.custom_fields?.length)), () =>
+        api.getCustomFields()
+      ),
+    ]);
 
   return documents
     .map((doc) => {
@@ -121,26 +130,10 @@ async function enhanceDocumentsArray(
     })
     .map((doc) => ({
       ...doc,
-      correspondent: doc.correspondent
-        ? {
-            id: doc.correspondent,
-            name:
-              correspondentMap.get(doc.correspondent) ||
-              String(doc.correspondent),
-          }
-        : null,
-      document_type: doc.document_type
-        ? {
-            id: doc.document_type,
-            name:
-              documentTypeMap.get(doc.document_type) || String(doc.document_type),
-          }
-        : null,
+      correspondent: withName(doc.correspondent, correspondentMap),
+      document_type: withName(doc.document_type, documentTypeMap),
       tags: Array.isArray(doc.tags)
-        ? doc.tags.map((tagId) => ({
-            id: tagId,
-            name: tagMap.get(tagId) || String(tagId),
-          }))
+        ? doc.tags.map((tagId) => withName(tagId, tagMap))
         : doc.tags,
       custom_fields: Array.isArray(doc.custom_fields)
         ? doc.custom_fields.map((field) => ({

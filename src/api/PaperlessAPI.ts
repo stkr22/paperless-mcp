@@ -24,6 +24,10 @@ import {
 } from "./types";
 import { headersToObject } from "./utils";
 
+const REQUEST_TIMEOUT_MS = 60_000;
+// File transfers and synchronous mail processing legitimately take minutes.
+const SLOW_REQUEST_TIMEOUT_MS = 300_000;
+
 export class PaperlessAPI {
   private readonly apiVersion: string;
 
@@ -36,7 +40,11 @@ export class PaperlessAPI {
     this.apiVersion = process.env.PAPERLESS_API_VERSION || "9";
   }
 
-  async request<T = any>(path: string, options: RequestInit = {}) {
+  async request<T = any>(
+    path: string,
+    options: RequestInit = {},
+    timeoutMs = REQUEST_TIMEOUT_MS
+  ) {
     const url = `${this.baseUrl}/api${path}`;
     const isJson = !options.body || typeof options.body === "string";
 
@@ -54,6 +62,7 @@ export class PaperlessAPI {
         method: options.method || "GET",
         headers: mergedHeaders,
         data: options.body,
+        timeout: timeoutMs,
       });
 
       const body = response.data;
@@ -153,6 +162,7 @@ export class PaperlessAPI {
             Accept: `application/json; version=${this.apiVersion}`,
             ...formData.getHeaders(),
           },
+          timeout: SLOW_REQUEST_TIMEOUT_MS,
         }
       );
 
@@ -199,6 +209,7 @@ export class PaperlessAPI {
           Authorization: `Token ${this.token}`,
         },
         responseType: "arraybuffer",
+        timeout: SLOW_REQUEST_TIMEOUT_MS,
       }
     );
     return response;
@@ -212,6 +223,7 @@ export class PaperlessAPI {
           Authorization: `Token ${this.token}`,
         },
         responseType: "arraybuffer",
+        timeout: REQUEST_TIMEOUT_MS,
       }
     );
     return response;
@@ -379,7 +391,7 @@ export class PaperlessAPI {
     return this.request<void>(`/mail_accounts/${id}/process/`, {
       method: "POST",
       body: JSON.stringify({}),
-    });
+    }, SLOW_REQUEST_TIMEOUT_MS);
   }
 
   // Mail rule operations

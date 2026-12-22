@@ -110,6 +110,24 @@ describe("get_document_content", () => {
     assert.match(text.split("\n")[0], /30 matches, showing 3 in 3 passages/);
   });
 
+  test("offset with query continues from the next match", async () => {
+    const content = Array.from({ length: 30 }, () => "hit" + "-".repeat(500)).join("");
+    const args = { query: "hit", context_chars: 5, max_matches: 20 };
+    const first = await readContent(content, args);
+    const next = /offset (\d+) to continue/.exec(first.split("\n")[0]);
+    assert.equal(Number(next?.[1]), 20 * 503);
+
+    const second = await readContent(content, { ...args, offset: Number(next![1]) });
+    assert.match(second.split("\n")[0], /30 matches, showing 10 in 10 passages from offset 10060/);
+    assert.ok(!second.split("\n")[0].includes("to continue"));
+    assert.match(second, /match at 10060 ---/);
+  });
+
+  test("query with an offset past the last match says so", async () => {
+    const text = await readContent("hit" + "-".repeat(50), { query: "hit", offset: 10 });
+    assert.match(text, /1 matches, none at or after offset 10/);
+  });
+
   test("zero matches states so explicitly with the total length", async () => {
     const text = await readContent("nothing relevant", { query: "invoice" });
     assert.match(text, /0 matches/);

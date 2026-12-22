@@ -87,12 +87,9 @@ async function main() {
     }
 
     const app = express();
-    app.use(express.json());
-
-    // Store transports for each session
-    const sseTransports: Record<string, SSEServerTransport> = {};
-
-    app.post("/mcp", async (req, res) => {
+    // A 100 MB upload (the post_document limit) is about 134 MB as base64.
+    const parseBody = express.json({ limit: "140mb" });
+    const authenticate: express.RequestHandler = (req, res, next) => {
       const requestToken = getBearerToken(req, {
         fallbackToken: resolvedToken,
         allowAnonymous: noAuth,
@@ -101,8 +98,16 @@ async function main() {
         sendUnauthorized(res);
         return;
       }
+      res.locals.requestToken = requestToken;
+      next();
+    };
+
+    // Store transports for each session
+    const sseTransports: Record<string, SSEServerTransport> = {};
+
+    app.post("/mcp", authenticate, parseBody, async (req, res) => {
       try {
-        const server = buildServer(requestToken);
+        const server = buildServer(res.locals.requestToken);
         const transport = new StreamableHTTPServerTransport({
           sessionIdGenerator: undefined,
         });
@@ -152,18 +157,10 @@ async function main() {
       );
     });
 
-    app.get("/sse", async (req, res) => {
+    app.get("/sse", authenticate, async (req, res) => {
       console.log("SSE request received");
-      const requestToken = getBearerToken(req, {
-        fallbackToken: resolvedToken,
-        allowAnonymous: noAuth,
-      });
-      if (!requestToken) {
-        sendUnauthorized(res);
-        return;
-      }
       try {
-        const server = buildServer(requestToken);
+        const server = buildServer(res.locals.requestToken);
         const transport = new SSEServerTransport("/messages", res);
         sseTransports[transport.sessionId] = transport;
         res.on("close", () => {
@@ -186,22 +183,25 @@ async function main() {
       }
     });
 
-    app.post("/messages", async (req, res) => {
-      const sessionId = req.query.sessionId as string;
-      const transport = sseTransports[sessionId];
-      if (transport) {
-        await transport.handlePostMessage(req, res, req.body);
-      } else {
+    const findSession: express.RequestHandler = (req, res, next) => {
+      res.locals.transport = sseTransports[req.query.sessionId as string];
+      if (!res.locals.transport) {
         res.status(400).send("No transport found for sessionId");
+        return;
       }
+      next();
+    };
+
+    app.post("/messages", findSession, parseBody, async (req, res) => {
+      await res.locals.transport.handlePostMessage(req, res, req.body);
     });
 
-    app.listen(resolvedPort, () => {
+    app.listen(resolvedPort, (error) => {
+      if (error) exitWithError(error);
       console.log(
         `MCP Stateless Streamable HTTP Server listening on port ${resolvedPort}`
       );
     });
-    // await new Promise((resolve) => setTimeout(resolve, 1000000));
   } else {
     const server = buildServer(resolvedToken!);
     const transport = new StdioServerTransport();
@@ -209,4 +209,9 @@ async function main() {
   }
 }
 
-main().catch((e) => console.error(e.message));
+function exitWithError(error: Error): never {
+  console.error(error.message);
+  process.exit(1);
+}
+
+main().catch(exitWithError);

@@ -7,12 +7,13 @@ import {
 } from "../api/utils";
 import { matchingAlgorithmSchema } from "./utils/matchingAlgorithm";
 import { withErrorHandling } from "./utils/middlewares";
+import { jsonResult, slimListResult } from "./utils/results";
 import { buildQueryString } from "./utils/queryString";
 
 export function registerTagTools(server: McpServer, api: PaperlessAPI) {
   server.tool(
     "list_tags",
-    "List all tags. IMPORTANT: When a user query may refer to a tag or document type, you should fetch all tags and all document types up front (with a large enough page_size), cache them for the session, and search locally for matches by name or slug before making further API calls. This reduces redundant requests and handles ambiguity between tags and document types efficiently.",
+    "List all tags. IMPORTANT: When a user query may refer to a tag or document type, you should fetch all tags and all document types up front (with a large enough page_size), cache them for the session, and search locally for matches by name before making further API calls. This reduces redundant requests and handles ambiguity between tags and document types efficiently.",
     {
       page: z.number().optional(),
       page_size: z.number().optional(),
@@ -23,7 +24,6 @@ export function registerTagTools(server: McpServer, api: PaperlessAPI) {
       ordering: z.string().optional(),
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       const queryString = buildQueryString(args);
       const tagsResponse = await api.request(
         `/tags/${queryString ? `?${queryString}` : ""}`
@@ -31,17 +31,7 @@ export function registerTagTools(server: McpServer, api: PaperlessAPI) {
       const enhancedResults = enhanceMatchingAlgorithmArray(
         tagsResponse.results || []
       );
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({
-              ...tagsResponse,
-              results: enhancedResults,
-            }),
-          },
-        ],
-      };
+      return slimListResult({ ...tagsResponse, results: enhancedResults });
     })
   );
 
@@ -58,17 +48,9 @@ export function registerTagTools(server: McpServer, api: PaperlessAPI) {
       matching_algorithm: matchingAlgorithmSchema.optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const tag = await api.createTag(args);
       const enhancedTag = enhanceMatchingAlgorithm(tag);
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(enhancedTag),
-          },
-        ],
-      };
+      return jsonResult(enhancedTag);
     })
   );
 
@@ -86,17 +68,9 @@ export function registerTagTools(server: McpServer, api: PaperlessAPI) {
       matching_algorithm: matchingAlgorithmSchema.optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const tag = await api.updateTag(args.id, args);
       const enhancedTag = enhanceMatchingAlgorithm(tag);
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(enhancedTag),
-          },
-        ],
-      };
+      return jsonResult(enhancedTag);
     })
   );
 
@@ -110,21 +84,13 @@ export function registerTagTools(server: McpServer, api: PaperlessAPI) {
         .describe("Must be true to confirm this destructive operation"),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       if (!args.confirm) {
         throw new Error(
           "Confirmation required for destructive operation. Set confirm: true to proceed."
         );
       }
       await api.deleteTag(args.id);
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({ status: "deleted" }),
-          },
-        ],
-      };
+      return jsonResult({ status: "deleted" });
     })
   );
 
@@ -156,13 +122,12 @@ export function registerTagTools(server: McpServer, api: PaperlessAPI) {
       merge: z.boolean().optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       if (args.operation === "delete" && !args.confirm) {
         throw new Error(
           "Confirmation required for destructive operation. Set confirm: true to proceed."
         );
       }
-      return api.bulkEditObjects(
+      const response = await api.bulkEditObjects(
         args.tag_ids,
         "tags",
         args.operation,
@@ -174,6 +139,7 @@ export function registerTagTools(server: McpServer, api: PaperlessAPI) {
             }
           : {}
       );
+      return jsonResult(response);
     })
   );
 }

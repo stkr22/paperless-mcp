@@ -428,15 +428,25 @@ describe("Paperless MCP E2E scenario", () => {
       },
     })) as ToolResult;
     assertOk(result, "post_document");
-    const data = parseToolText(result) as { id?: number; status?: string };
+    const data = parseToolText(result) as { id?: number; task_id?: string };
 
     if (typeof data.id === "number") {
       state.documentId = data.id;
       return;
     }
     assert.ok(
-      typeof data.status === "string",
-      `post_document should return id or status, got ${JSON.stringify(data)}`
+      typeof data.task_id === "string",
+      `post_document should return id or task_id, got ${JSON.stringify(data)}`
+    );
+
+    const tasks = (await client.callTool({
+      name: "list_tasks",
+      arguments: { task_id: data.task_id },
+    })) as ToolResult;
+    assertOk(tasks, "list_tasks");
+    assert.deepEqual(
+      (parseToolText(tasks) as { task_id: string }[]).map((task) => task.task_id),
+      [data.task_id]
     );
 
     // Async ingestion: poll list_documents until our title appears.
@@ -459,7 +469,7 @@ describe("Paperless MCP E2E scenario", () => {
       await new Promise((r) => setTimeout(r, 2000));
     }
     throw new Error(
-      `Document with title "${RUN_DOCUMENT_TITLE}" not visible via list_documents after 60s (post_document status=${data.status})`
+      `Document with title "${RUN_DOCUMENT_TITLE}" not visible via list_documents after 60s (post_document task_id=${data.task_id})`
     );
   });
 

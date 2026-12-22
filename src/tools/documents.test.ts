@@ -404,6 +404,11 @@ describe("validateFilePath", () => {
     await assert.doesNotReject(() => validate(testFile));
   });
 
+  test("accepts an allowed upload path with a trailing slash", async () => {
+    const validate = validateFilePathWithAllowlist(`${realpathSync(testDir)}/`);
+    await assert.doesNotReject(() => validate(testFile));
+  });
+
   test("rejects files outside allowed upload paths", async () => {
     const validate = validateFilePathWithAllowlist("/some/other/path");
     await assert.rejects(() => validate(testFile), {

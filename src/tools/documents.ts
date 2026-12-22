@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp";
 import { z } from "zod";
 import { readFile, access, stat, realpath } from "fs/promises";
 import { constants } from "fs";
-import { basename, isAbsolute } from "path";
+import { basename, isAbsolute, resolve, sep } from "path";
 import { convertDocsWithNames } from "../api/documentEnhancer";
 import { PaperlessAPI } from "../api/PaperlessAPI";
 import { formatDocumentContent } from "./documentContent";
@@ -15,6 +15,7 @@ import {
   SEARCH_DOCUMENTS_ARGS_SHAPE,
 } from "./utils/documentQuery";
 import { withErrorHandling } from "./utils/middlewares";
+import { jsonResult } from "./utils/results";
 import { validateCustomFields } from "./utils/monetary";
 import { resolveSelectCustomFieldValues } from "./utils/selectFields";
 import { CUSTOM_FIELD_VALUE_DESCRIPTION } from "./utils/descriptions";
@@ -39,6 +40,8 @@ const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024;
 
 const ALLOWED_UPLOAD_PATHS = process.env.PAPERLESS_MCP_UPLOAD_PATHS
   ? process.env.PAPERLESS_MCP_UPLOAD_PATHS.split(":")
+      .filter(Boolean)
+      .map((path) => resolve(path))
   : [];
 
 /** Validates that a file path is safe to read for document upload. */
@@ -57,7 +60,7 @@ export async function validateFilePath(filePath: string): Promise<void> {
 
   if (ALLOWED_UPLOAD_PATHS.length > 0) {
     const isAllowed = ALLOWED_UPLOAD_PATHS.some((allowedPath) => {
-      return realPath.startsWith(allowedPath + "/") || realPath === allowedPath;
+      return realPath.startsWith(allowedPath.endsWith(sep) ? allowedPath : allowedPath + sep) || realPath === allowedPath;
     });
     if (!isAllowed) {
       throw new Error(
@@ -244,7 +247,6 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
         ),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       if (args.method === "delete" && !args.confirm) {
         throw new Error(
           "Confirmation required for destructive operation. Set confirm: true to proceed."
@@ -285,14 +287,7 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
               method === "modify_tags"
             )
       );
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({ result: response.result || response }),
-          },
-        ],
-      };
+      return jsonResult({ result: response.result || response });
     })
   );
 
@@ -359,10 +354,9 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
 
   server.tool(
     "post_document",
-    "Upload a new document to Paperless-NGX with optional metadata like title, correspondent, document type, tags, and custom fields. Provide either 'file' (base64-encoded content) or 'file_path' (absolute path to a file on the server's filesystem). Using file_path avoids base64 encoding overhead for large files. SECURITY: When using file_path, set PAPERLESS_MCP_UPLOAD_PATHS environment variable to restrict uploads to specific directories (colon-separated paths).",
+    "Upload a new document to Paperless-NGX with optional metadata like title, correspondent, document type, tags, and custom fields. Provide either 'file' (base64-encoded content) or 'file_path' (absolute path to a file on the server's filesystem). Returns a task_id because Paperless processes uploads asynchronously: pass it to list_tasks to see whether it succeeded and which document it created. Using file_path avoids base64 encoding overhead for large files. SECURITY: When using file_path, set PAPERLESS_MCP_UPLOAD_PATHS environment variable to restrict uploads to specific directories (colon-separated paths).",
     postDocumentBaseSchema.shape,
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
 
       const validationResult = postDocumentSchema.safeParse(args);
       if (!validationResult.success) {
@@ -417,16 +411,9 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
       if (typeof response === "string" && /^\d+$/.test(response)) {
         result = { id: Number(response) };
       } else {
-        result = { status: response };
+        result = { task_id: response };
       }
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(result),
-          },
-        ],
-      };
+      return jsonResult(result);
     })
   );
 
@@ -435,7 +422,6 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
     "List and filter documents with pagination and common Paperless filters such as title search, correspondent, document type, tag, storage path, creation date, archive serial number, and simple custom field filters. Use 'query_documents' for full-text query, structured custom field conditions, or advanced documented /api/documents/ query parameters. IMPORTANT: For queries like 'the last 3 contributions' or when searching by tag, correspondent, document type, or storage path, first use the relevant lookup tool to find the correct ID. Note: Document content is excluded from results by default. Use 'get_document_content' when you need the document text.",
     LIST_DOCUMENTS_ARGS_SHAPE,
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       return executeDocumentQuery(api, args);
     })
   );
@@ -445,7 +431,6 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
     "Query documents using the full-text query engine plus structured Paperless filters. Use this for complex filtering, custom field conditions, or any documented /api/documents/ query parameters that are not exposed as first-class arguments. Prefer the dedicated top-level arguments where available. custom_field_query supports [field_name_or_id, operator, value] leaves or ['AND'|'OR', [clause1, clause2]] groups. Note: Document content is excluded from results by default. Use 'get_document_content' when you need the document text.",
     QUERY_DOCUMENTS_ARGS_SHAPE,
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       return executeDocumentQuery(api, args);
     })
   );
@@ -457,7 +442,6 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
       id: z.number(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const doc = await api.getDocument(args.id);
       return convertDocsWithNames(doc, api);
     })
@@ -465,17 +449,16 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
 
   server.tool(
     "get_document_content",
-    "Read the OCR text of a document as plain text, in bounded windows (documents can be hundreds of thousands of characters, so the result is never the whole text unless it is short). The first line is a header with the title, total length, the range shown and the next offset. Two modes: (1) pass 'query' to get passages around each case/accent/whitespace-insensitive match, each labeled with its character offset; '0 matches' means the term is not in the OCR text, so do not retry the same term. Prefer this for long documents. (2) without 'query', get a slice starting at 'offset' (default 0) of 'limit' characters (default 20000, max 40000); page with the 'next offset' from the header until it says 'end of document'. To read more around a passage, call again with 'offset'/'limit' set near the passage's offset.",
+    "Read the OCR text of a document as plain text, in bounded windows (documents can be hundreds of thousands of characters, so the result is never the whole text unless it is short). The first line is a header with the title, total length, the range shown and the next offset. Two modes: (1) pass 'query' to get passages around each case/accent/whitespace-insensitive match, each labeled with its character offset; '0 matches' means the term is not in the OCR text, so do not retry the same term. Prefer this for long documents. (2) without 'query', get a slice starting at 'offset' (default 0) of 'limit' characters (default 20000, max 40000); page with the 'next offset' from the header until it says 'end of document'. With 'query', 'offset' skips matches before it; the header gives the offset that continues when matches remain. To read more around a passage, call again with 'offset'/'limit' set near the passage's offset.",
     {
       id: z.number(),
       query: z.string().optional().describe("Substring to find (case, accents and whitespace runs ignored; no fuzzy matching)."),
       context_chars: z.number().int().min(0).max(4000).optional().describe("Characters shown either side of each match (default 1200)."),
       max_matches: z.number().int().min(1).max(50).optional().describe("Maximum matches to show (default 10); overlapping passages are merged."),
-      offset: z.number().int().min(0).optional().describe("Start of a plain slice, in characters (default 0). Ignored with 'query'."),
+      offset: z.number().int().min(0).optional().describe("Start of the slice, in characters (default 0). With 'query', only matches at or after it are shown."),
       limit: z.number().int().min(1).optional().describe("Slice length in characters (default 20000, capped at 40000). Ignored with 'query'."),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const doc = await api.getDocument(args.id);
       return {
         content: [
@@ -493,7 +476,6 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
     "Deprecated compatibility wrapper for full-text document search. Use 'query_documents' with the 'query' argument for new integrations. Note: Document content is excluded from results by default. Use 'get_document_content' to retrieve content when needed.",
     SEARCH_DOCUMENTS_ARGS_SHAPE,
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       return executeDocumentQuery(api, args);
     })
   );
@@ -506,7 +488,6 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
       original: z.boolean().optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const uri = buildDocumentResourceUri(args.id, {
         original: args.original,
       });
@@ -538,7 +519,6 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
       id: z.number().int().positive(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const uri = buildThumbnailResourceUri(args.id);
       return {
         content: [
@@ -631,7 +611,6 @@ export function registerDocumentTools(server: McpServer, api: PaperlessAPI) {
         ),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const { id, ...updateData } = args;
 
       validateCustomFields(updateData.custom_fields);

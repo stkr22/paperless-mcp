@@ -7,6 +7,7 @@ import {
 } from "../api/utils";
 import { matchingAlgorithmSchema } from "./utils/matchingAlgorithm";
 import { withErrorHandling } from "./utils/middlewares";
+import { jsonResult, slimListResult } from "./utils/results";
 import { buildQueryString } from "./utils/queryString";
 
 export function registerCorrespondentTools(
@@ -26,23 +27,12 @@ export function registerCorrespondentTools(
       ordering: z.string().optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const queryString = buildQueryString(args);
       const response = await api.getCorrespondents(queryString);
       const enhancedResults = enhanceMatchingAlgorithmArray(
         response.results || []
       );
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({
-              ...response,
-              results: enhancedResults,
-            }),
-          },
-        ],
-      };
+      return slimListResult({ ...response, results: enhancedResults });
     })
   );
 
@@ -51,14 +41,9 @@ export function registerCorrespondentTools(
     "Get a specific correspondent by ID with full details including matching rules.",
     { id: z.number() },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const response = await api.getCorrespondent(args.id);
       const enhancedCorrespondent = enhanceMatchingAlgorithm(response);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify(enhancedCorrespondent) },
-        ],
-      };
+      return jsonResult(enhancedCorrespondent);
     })
   );
 
@@ -71,14 +56,9 @@ export function registerCorrespondentTools(
       matching_algorithm: matchingAlgorithmSchema.optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const response = await api.createCorrespondent(args);
       const enhancedCorrespondent = enhanceMatchingAlgorithm(response);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify(enhancedCorrespondent) },
-        ],
-      };
+      return jsonResult(enhancedCorrespondent);
     })
   );
 
@@ -92,15 +72,10 @@ export function registerCorrespondentTools(
       matching_algorithm: matchingAlgorithmSchema.optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const { id, ...data } = args;
       const response = await api.updateCorrespondent(id, data);
       const enhancedCorrespondent = enhanceMatchingAlgorithm(response);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify(enhancedCorrespondent) },
-        ],
-      };
+      return jsonResult(enhancedCorrespondent);
     })
   );
 
@@ -114,18 +89,13 @@ export function registerCorrespondentTools(
         .describe("Must be true to confirm this destructive operation"),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       if (!args.confirm) {
         throw new Error(
           "Confirmation required for destructive operation. Set confirm: true to proceed."
         );
       }
       await api.deleteCorrespondent(args.id);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify({ status: "deleted" }) },
-        ],
-      };
+      return jsonResult({ status: "deleted" });
     })
   );
 
@@ -157,13 +127,12 @@ export function registerCorrespondentTools(
       merge: z.boolean().optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       if (args.operation === "delete" && !args.confirm) {
         throw new Error(
           "Confirmation required for destructive operation. Set confirm: true to proceed."
         );
       }
-      return api.bulkEditObjects(
+      const response = await api.bulkEditObjects(
         args.correspondent_ids,
         "correspondents",
         args.operation,
@@ -175,6 +144,7 @@ export function registerCorrespondentTools(
             }
           : {}
       );
+      return jsonResult(response);
     })
   );
 }

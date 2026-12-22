@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp";
 import { z } from "zod";
 import { PaperlessAPI } from "../api/PaperlessAPI";
 import { withErrorHandling } from "./utils/middlewares";
+import { jsonResult, slimListResult } from "./utils/results";
 import { buildQueryString } from "./utils/queryString";
 
 export function registerCustomFieldTools(server: McpServer, api: PaperlessAPI) {
@@ -18,19 +19,11 @@ export function registerCustomFieldTools(server: McpServer, api: PaperlessAPI) {
       ordering: z.string().optional(),
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       const queryString = buildQueryString(args);
       const response = await api.request(
         `/custom_fields/${queryString ? `?${queryString}` : ""}`
       );
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(response),
-          },
-        ],
-      };
+      return slimListResult(response);
     })
   );
 
@@ -39,11 +32,8 @@ export function registerCustomFieldTools(server: McpServer, api: PaperlessAPI) {
     "Get a specific custom field by ID with full details including data type and extra configuration.",
     { id: z.number() },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const response = await api.getCustomField(args.id);
-      return {
-        content: [{ type: "text", text: JSON.stringify(response) }],
-      };
+      return jsonResult(response);
     })
   );
 
@@ -66,11 +56,8 @@ export function registerCustomFieldTools(server: McpServer, api: PaperlessAPI) {
       extra_data: z.record(z.string(), z.unknown()).nullable().optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const response = await api.createCustomField(args);
-      return {
-        content: [{ type: "text", text: JSON.stringify(response) }],
-      };
+      return jsonResult(response);
     })
   );
 
@@ -96,12 +83,9 @@ export function registerCustomFieldTools(server: McpServer, api: PaperlessAPI) {
       extra_data: z.record(z.string(), z.unknown()).nullable().optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const { id, ...data } = args;
       const response = await api.updateCustomField(id, data);
-      return {
-        content: [{ type: "text", text: JSON.stringify(response) }],
-      };
+      return jsonResult(response);
     })
   );
 
@@ -113,45 +97,11 @@ export function registerCustomFieldTools(server: McpServer, api: PaperlessAPI) {
       confirm: z.boolean().describe("Must be true to confirm this destructive operation"),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       if (!args.confirm) {
         throw new Error("Confirmation required for destructive operation. Set confirm: true to proceed.");
       }
       await api.deleteCustomField(args.id);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify({ status: "deleted" }) },
-        ],
-      };
+      return jsonResult({ status: "deleted" });
     })
   );
-
-  server.tool(
-    "bulk_edit_custom_fields",
-    "Bulk edit custom fields. ⚠️ WARNING: 'delete' operation permanently removes custom fields from the entire system.",
-    {
-      custom_fields: z.array(z.number()),
-      operation: z.enum(["delete"]),
-      confirm: z.boolean().optional().describe("Must be true when operation is 'delete' to confirm destructive operation"),
-    },
-    withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
-      if (args.operation === "delete" && !args.confirm) {
-        throw new Error("Confirmation required for destructive operation. Set confirm: true to proceed.");
-      }
-      const response = await api.bulkEditObjects(
-        args.custom_fields,
-        "custom_field",
-        args.operation
-      );
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify(response),
-          },
-        ],
-      };
-    })
-  );
-} 
+}

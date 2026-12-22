@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp";
 import { z } from "zod";
 import { PaperlessAPI } from "../api/PaperlessAPI";
 import { withErrorHandling } from "./utils/middlewares";
+import { jsonResult } from "./utils/results";
 import { buildQueryString } from "./utils/queryString";
 
 const MAIL_RULE_ACTION_DESCRIPTION =
@@ -89,21 +90,13 @@ export function registerMailTools(server: McpServer, api: PaperlessAPI) {
       page_size: z.number().optional(),
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       const queryString = buildQueryString(args);
       const response = await api.getMailAccounts(queryString);
       const sanitizedResults = (response.results || []).map((account) => ({
         ...account,
         password: undefined,
       }));
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({ ...response, results: sanitizedResults }),
-          },
-        ],
-      };
+      return jsonResult({ ...response, results: sanitizedResults });
     })
   );
 
@@ -112,11 +105,8 @@ export function registerMailTools(server: McpServer, api: PaperlessAPI) {
     "Get one Paperless mail account by ID. Password/token fields are redacted if the server returns them.",
     { id: z.number().int() },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       const { password, ...account } = await api.getMailAccount(args.id);
-      return {
-        content: [{ type: "text", text: JSON.stringify(account) }],
-      };
+      return jsonResult(account);
     })
   );
 
@@ -125,13 +115,8 @@ export function registerMailTools(server: McpServer, api: PaperlessAPI) {
     "Manually run Paperless mail processing for one account. This can consume matching mails according to enabled Paperless mail rules.",
     { id: z.number().int() },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       await api.processMailAccount(args.id);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify({ status: "processed" }) },
-        ],
-      };
+      return jsonResult({ status: "processed" });
     })
   );
 
@@ -143,12 +128,9 @@ export function registerMailTools(server: McpServer, api: PaperlessAPI) {
       page_size: z.number().optional(),
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       const queryString = buildQueryString(args);
       const response = await api.getMailRules(queryString);
-      return {
-        content: [{ type: "text", text: JSON.stringify(response) }],
-      };
+      return jsonResult(response);
     })
   );
 
@@ -157,11 +139,8 @@ export function registerMailTools(server: McpServer, api: PaperlessAPI) {
     "Get one Paperless mail rule by ID.",
     { id: z.number().int() },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       const response = await api.getMailRule(args.id);
-      return {
-        content: [{ type: "text", text: JSON.stringify(response) }],
-      };
+      return jsonResult(response);
     })
   );
 
@@ -175,11 +154,8 @@ export function registerMailTools(server: McpServer, api: PaperlessAPI) {
       folder: z.string(),
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       const response = await api.createMailRule(args);
-      return {
-        content: [{ type: "text", text: JSON.stringify(response) }],
-      };
+      return jsonResult(response);
     })
   );
 
@@ -191,12 +167,9 @@ export function registerMailTools(server: McpServer, api: PaperlessAPI) {
       ...mailRuleFields,
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       const { id, ...data } = args;
       const response = await api.updateMailRule(id, data);
-      return {
-        content: [{ type: "text", text: JSON.stringify(response) }],
-      };
+      return jsonResult(response);
     })
   );
 
@@ -210,18 +183,13 @@ export function registerMailTools(server: McpServer, api: PaperlessAPI) {
         .describe("Must be true to confirm deleting the rule"),
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       if (!args.confirm) {
         throw new Error(
           "Confirmation required. Set confirm: true to delete the mail rule."
         );
       }
       await api.deleteMailRule(args.id);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify({ status: "deleted" }) },
-        ],
-      };
+      return jsonResult({ status: "deleted" });
     })
   );
 }
