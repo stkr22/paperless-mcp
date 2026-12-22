@@ -7,6 +7,7 @@ import {
 } from "../api/utils";
 import { matchingAlgorithmSchema } from "./utils/matchingAlgorithm";
 import { withErrorHandling } from "./utils/middlewares";
+import { jsonResult, slimListResult } from "./utils/results";
 import { buildQueryString } from "./utils/queryString";
 
 export function registerDocumentTypeTools(
@@ -15,7 +16,7 @@ export function registerDocumentTypeTools(
 ) {
   server.tool(
     "list_document_types",
-    "List all document types. IMPORTANT: When a user query may refer to a document type or tag, you should fetch all document types and all tags up front (with a large enough page_size), cache them for the session, and search locally for matches by name or slug before making further API calls. This reduces redundant requests and handles ambiguity between tags and document types efficiently.",
+    "List all document types. IMPORTANT: When a user query may refer to a document type or tag, you should fetch all document types and all tags up front (with a large enough page_size), cache them for the session, and search locally for matches by name before making further API calls. This reduces redundant requests and handles ambiguity between tags and document types efficiently.",
     {
       page: z.number().optional(),
       page_size: z.number().optional(),
@@ -26,7 +27,6 @@ export function registerDocumentTypeTools(
       ordering: z.string().optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const queryString = buildQueryString(args);
       const response = await api.request(
         `/document_types/${queryString ? `?${queryString}` : ""}`
@@ -34,17 +34,7 @@ export function registerDocumentTypeTools(
       const enhancedResults = enhanceMatchingAlgorithmArray(
         response.results || []
       );
-      return {
-        content: [
-          {
-            type: "text",
-            text: JSON.stringify({
-              ...response,
-              results: enhancedResults,
-            }),
-          },
-        ],
-      };
+      return slimListResult({ ...response, results: enhancedResults });
     })
   );
 
@@ -53,12 +43,9 @@ export function registerDocumentTypeTools(
     "Get a specific document type by ID with full details including matching rules.",
     { id: z.number() },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const response = await api.request(`/document_types/${args.id}/`);
       const enhancedDocumentType = enhanceMatchingAlgorithm(response);
-      return {
-        content: [{ type: "text", text: JSON.stringify(enhancedDocumentType) }],
-      };
+      return jsonResult(enhancedDocumentType);
     })
   );
 
@@ -71,12 +58,9 @@ export function registerDocumentTypeTools(
       matching_algorithm: matchingAlgorithmSchema.optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const response = await api.createDocumentType(args);
       const enhancedDocumentType = enhanceMatchingAlgorithm(response);
-      return {
-        content: [{ type: "text", text: JSON.stringify(enhancedDocumentType) }],
-      };
+      return jsonResult(enhancedDocumentType);
     })
   );
 
@@ -90,13 +74,10 @@ export function registerDocumentTypeTools(
       matching_algorithm: matchingAlgorithmSchema.optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       const { id, ...payloadWithoutId } = args;
       const response = await api.updateDocumentType(id, payloadWithoutId);
       const enhancedDocumentType = enhanceMatchingAlgorithm(response);
-      return {
-        content: [{ type: "text", text: JSON.stringify(enhancedDocumentType) }],
-      };
+      return jsonResult(enhancedDocumentType);
     })
   );
 
@@ -110,18 +91,13 @@ export function registerDocumentTypeTools(
         .describe("Must be true to confirm this destructive operation"),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       if (!args.confirm) {
         throw new Error(
           "Confirmation required for destructive operation. Set confirm: true to proceed."
         );
       }
       await api.deleteDocumentType(args.id);
-      return {
-        content: [
-          { type: "text", text: JSON.stringify({ status: "deleted" }) },
-        ],
-      };
+      return jsonResult({ status: "deleted" });
     })
   );
 
@@ -153,13 +129,12 @@ export function registerDocumentTypeTools(
       merge: z.boolean().optional(),
     },
     withErrorHandling(async (args, extra) => {
-      if (!api) throw new Error("Please configure API connection first");
       if (args.operation === "delete" && !args.confirm) {
         throw new Error(
           "Confirmation required for destructive operation. Set confirm: true to proceed."
         );
       }
-      return api.bulkEditObjects(
+      const response = await api.bulkEditObjects(
         args.document_type_ids,
         "document_types",
         args.operation,
@@ -171,6 +146,7 @@ export function registerDocumentTypeTools(
             }
           : {}
       );
+      return jsonResult(response);
     })
   );
 }

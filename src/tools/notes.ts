@@ -3,16 +3,10 @@ import { z } from "zod";
 import { PaperlessAPI } from "../api/PaperlessAPI";
 import { Note } from "../api/types";
 import { withErrorHandling } from "./utils/middlewares";
+import { jsonResult } from "./utils/results";
 
 function notesResult(notes: Note[]) {
-  return {
-    content: [
-      {
-        type: "text" as const,
-        text: JSON.stringify(notes),
-      },
-    ],
-  };
+  return jsonResult(notes);
 }
 
 export function registerNoteTools(server: McpServer, api: PaperlessAPI) {
@@ -23,7 +17,6 @@ export function registerNoteTools(server: McpServer, api: PaperlessAPI) {
       id: z.number().describe("The document ID"),
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       return notesResult(await api.getDocumentNotes(args.id));
     })
   );
@@ -36,7 +29,6 @@ export function registerNoteTools(server: McpServer, api: PaperlessAPI) {
       note: z.string().min(1).describe("The note text to add"),
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       return notesResult(await api.createDocumentNote(args.id, args.note));
     })
   );
@@ -52,7 +44,6 @@ export function registerNoteTools(server: McpServer, api: PaperlessAPI) {
         .describe("Must be true to confirm this destructive operation"),
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       if (!args.confirm) {
         throw new Error(
           "Confirmation required for destructive operation. Set confirm: true to proceed."

@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp";
 import { z } from "zod";
 import { PaperlessAPI } from "../api/PaperlessAPI";
 import { withErrorHandling } from "./utils/middlewares";
+import { slimListResult } from "./utils/results";
 import { buildQueryString } from "./utils/queryString";
 
 export function registerStoragePathTools(server: McpServer, api: PaperlessAPI) {
@@ -25,11 +26,8 @@ export function registerStoragePathTools(server: McpServer, api: PaperlessAPI) {
       ordering: z.string().optional(),
     },
     withErrorHandling(async (args) => {
-      if (!api) throw new Error("Please configure API connection first");
       const response = await api.getStoragePaths(buildQueryString(args));
-      return {
-        content: [{ type: "text", text: JSON.stringify(response) }],
-      };
+      return slimListResult(response);
     })
   );
 }

@@ -149,8 +149,14 @@ function formatQuery(
     return `${label} | total length ${total} chars | query "${query}": 0 matches. The term does not occur in this document's OCR text (case, accents and whitespace differences are ignored).`;
   }
 
+  const offset = args.offset ?? 0;
+  const eligible = matches.filter((match) => match.start >= offset);
+  if (eligible.length === 0) {
+    return `${label} | total length ${total} chars | query "${query}": ${matches.length} matches, none at or after offset ${offset}.`;
+  }
+
   const passages = mergePassages(
-    matches.slice(0, maxMatches),
+    eligible.slice(0, maxMatches),
     contextChars,
     total
   );
@@ -172,9 +178,9 @@ function formatQuery(
   }
 
   const more =
-    shownMatches < matches.length
-      ? ` Remaining matches not shown; narrow the query, or use offset/limit to read around a passage.`
+    shownMatches < eligible.length
+      ? ` More matches follow; repeat the query with offset ${eligible[shownMatches].start} to continue.`
       : "";
-  const header = `${label} | total length ${total} chars | query "${query}": ${matches.length} matches, showing ${shownMatches} in ${blocks.length} passages.${more}`;
+  const header = `${label} | total length ${total} chars | query "${query}": ${matches.length} matches, showing ${shownMatches} in ${blocks.length} passages${offset > 0 ? ` from offset ${offset}` : ""}.${more}`;
   return `${header}\n\n${blocks.join("\n\n")}`;
 }

@@ -40,7 +40,7 @@ client allowlist already names it). All parameters are optional except `id`:
 | `query`         | case-insensitive substring; return passages around each match            |
 | `context_chars` | characters either side of a match (default 1200)                         |
 | `max_matches`   | cap on returned passages (default 10); overlapping windows are merged    |
-| `offset`        | start of a plain slice, in characters (default 0)                        |
+| `offset`        | start of the slice, or with `query` skip matches before it (default 0)   |
 | `limit`         | slice length in characters (default 20000, hard cap 40000)               |
 
 Output rules:
@@ -82,6 +82,15 @@ Other servers in this setup should return line-oriented text too, so prefer that
 - `PAPERLESS_ALLOW_TOOLS` (comma-separated) registers only the named tools; unset exposes
   all, an unknown name stops startup.
 - `.github/workflows/security.yml`: `npm audit` (production deps), Trivy on the built image (fixed HIGH/CRITICAL fail), and CodeQL.
+
+## Agent-facing differences (2.6.0)
+
+- Metadata list tools return slim items (`src/tools/utils/results.ts`): no `all`, `slug`,
+  colours, owner or permission fields.
+- `post_document` returns `task_id`, and `list_tasks` filters by it.
+- `bulk_edit_custom_fields` is gone: Paperless has no such bulk object type. Remove it from
+  `PAPERLESS_ALLOW_TOOLS` if it is listed there, or the server will not start.
+- Requests to Paperless time out after 60 s (300 s for file transfers and mail processing).
 
 ## Setup differences from upstream
 

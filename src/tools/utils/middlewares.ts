@@ -2,6 +2,7 @@ import { ToolCallback } from "@modelcontextprotocol/sdk/server/mcp";
 import { ZodRawShape } from "zod";
 
 export const MAX_RESULT_CHARS = 45000;
+export const MAX_ERROR_CHARS = 4000;
 
 function capResult<T>(result: T): T {
   const content = (result as { content?: Array<{ type: string; text?: string }> })
@@ -29,12 +30,11 @@ export const withErrorHandling = <Args extends ZodRawShape>(
       const responseData = (err as any)?.response?.data;
       const status = (err as any)?.response?.status;
 
+      const message = JSON.stringify({ error: errorMessage, status, responseData });
       throw new Error(
-        JSON.stringify({
-          error: errorMessage,
-          responseData,
-          status,
-        })
+        message.length > MAX_ERROR_CHARS
+          ? `${message.slice(0, MAX_ERROR_CHARS)} [truncated: ${message.length} characters total]`
+          : message
       );
     }
   }) as ToolCallback<Args>;

@@ -346,6 +346,8 @@ Parameters:
 
 **File size limit:** 100MB for both modes
 
+Returns `{ "task_id": "<uuid>" }`. Paperless processes the upload asynchronously; call `list_tasks` with that `task_id` to see whether it succeeded and which document it created.
+
 ```typescript
 // Base64 mode (traditional)
 post_document({
@@ -417,7 +419,7 @@ delete_document_note({
 ### Tag Operations
 
 #### list_tags
-Get all tags.
+Get all tags. Like the other list tools for correspondents, document types, storage paths and custom fields, it leaves out `all`, `slug`, colours, owner and permission fields, and omits `match` and `is_insensitive` when no match text is set, to keep the response small.
 
 ```typescript
 list_tags()
@@ -466,7 +468,7 @@ list_storage_paths({ page: 1, page_size: 100, name__icontains: "Invoices" })
 #### list_tasks
 List Paperless consumer-queue tasks, including uploads that failed to consume (unsupported file type, duplicate of an existing document, unreadable file). The failure reason is in each task's `result`.
 
-Optional parameters: `acknowledged` (boolean), `status` (`failure`, `pending`, `received`, `retry`, `revoked`, `started`, `success`; sent in the casing Paperless 3.x expects, retried in uppercase for Paperless 2.x), `task_name` (`consume_file`, `train_classifier`, `check_sanity`, `index_optimize`), `type` (`auto_task`, `scheduled_task`, `manual_task`).
+Optional parameters: `task_id` (the UUID returned by `post_document`), `acknowledged` (boolean), `status` (`failure`, `pending`, `received`, `retry`, `revoked`, `started`, `success`; sent in the casing Paperless 3.x expects, retried in uppercase for Paperless 2.x), `task_name` (`consume_file`, `train_classifier`, `check_sanity`, `index_optimize`), `type` (`auto_task`, `scheduled_task`, `manual_task`).
 
 Returns the array of tasks as returned by Paperless (`id`, `task_file_name`, `status`, `result`, `related_document`, dates, `acknowledged`). `task_file_name` and `related_document` can be `null` for tasks that are not uploads.
 
@@ -614,20 +616,6 @@ Parameters:
 ```typescript
 delete_custom_field({
   id: 1
-})
-```
-
-#### bulk_edit_custom_fields
-Perform bulk operations on multiple custom fields.
-
-Parameters:
-- custom_fields: Array of custom field IDs
-- operation: One of "delete"
-
-```typescript
-bulk_edit_custom_fields({
-  custom_fields: [1, 2, 3],
-  operation: "delete"
 })
 ```
 
